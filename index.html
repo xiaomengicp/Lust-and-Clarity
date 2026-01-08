@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>迷失与清醒之时 | A Time of Lust & Clarity</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0a0a0f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+        #gameContainer {
+            position: relative;
+        }
+        canvas {
+            display: block;
+            border-radius: 4px;
+        }
+        #ui {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: rgba(255,255,255,0.7);
+            font-size: 13px;
+            line-height: 1.6;
+            pointer-events: none;
+            transition: color 0.5s;
+        }
+        #ui.clarity {
+            color: rgba(255, 200, 255, 0.9);
+        }
+        #ui .row {
+            display: flex;
+            gap: 4px;
+        }
+        #actIndicator {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.3);
+            font-size: 11px;
+            pointer-events: none;
+            transition: color 0.5s;
+        }
+        #clarityIndicator {
+            position: absolute;
+            top: 50px;
+            right: 15px;
+            color: rgba(255, 100, 255, 0.9);
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        #clarityIndicator.show {
+            opacity: 1;
+        }
+        #comboDisplay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s;
+            text-shadow: 0 0 20px currentColor;
+        }
+        #comboDisplay.show {
+            opacity: 1;
+        }
+        #comboDisplay.cyan {
+            color: #00ffff;
+        }
+        #comboDisplay.magenta {
+            color: #ff00ff;
+        }
+        #comboDisplay.pop {
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 2s;
+            pointer-events: none;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+        }
+        #message.show {
+            opacity: 1;
+        }
+        #restartBtn {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 30px;
+            font-size: 16px;
+            background: transparent;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.5);
+            border-radius: 25px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 1s, background 0.3s;
+            pointer-events: none;
+        }
+        #restartBtn.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #restartBtn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10,10,15,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10;
+        }
+        #startScreen h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+        #startScreen h2 {
+            font-size: 16px;
+            font-weight: 300;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 40px;
+        }
+        #startScreen p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 8px;
+            max-width: 400px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .langToggle {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 6px 14px;
+            font-size: 13px;
+            background: transparent;
+            color: rgba(255,255,255,0.6);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 20;
+        }
+        .langToggle:hover {
+            color: white;
+            border-color: rgba(255,255,255,0.6);
+        }
+        #startBtn {
+            margin-top: 30px;
+            padding: 15px 50px;
+            font-size: 16px;
+            background: transparent;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.5);
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        #startBtn:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: white;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="game"></canvas>
+        
+        <!-- Language toggle - always visible -->
+        <button class="langToggle" id="langToggle">EN / 中</button>
+        
+        <div id="ui">
+            <div class="row"><span data-i18n="slowTime">低速时间</span>:&nbsp;<span id="slowTime">0.0</span>s / 30s</div>
+            <div class="row"><span data-i18n="speed">速度</span>:&nbsp;<span id="speed">1.0</span>x</div>
+            <div class="row"><span data-i18n="lustLevel">迷失等级</span>:&nbsp;<span id="lustLevel">0</span></div>
+        </div>
+        
+        <div id="actIndicator">Act I</div>
+        
+        <div id="clarityIndicator">
+            <span data-i18n="clarityState">✦ 清醒中 ✦</span>
+        </div>
+        
+        <div id="comboDisplay">1</div>
+        
+        <div id="message"></div>
+        <button id="restartBtn" data-i18n="playAgain">再来一次</button>
+        
+        <div id="startScreen">
+            <h1 data-i18n="title">迷失与清醒之时</h1>
+            <h2>A Time of Lust & Clarity</h2>
+            <p data-i18n="intro1">你是一个不断缩小的光点，在时间的洪流中漂泊。</p>
+            <p data-i18n="intro2">青色的诱惑让你壮大，却也让你迷失于速度。</p>
+            <p data-i18n="intro3">品红的清醒给你片刻宁静，却要你放弃所有荣耀。</p>
+            <p style="margin-top: 20px; color: rgba(255,255,255,0.4);" data-i18n="controls">← → 或 A D 移动</p>
+            <button id="startBtn" data-i18n="start">开始</button>
+        </div>
+    </div>
+
+    <script>
+        // ============ LOCALIZATION ============
+        const i18n = {
+            zh: {
+                title: '迷失与清醒之时',
+                intro1: '你是一个不断缩小的光点，在时间的洪流中漂泊。',
+                intro2: '青色的诱惑让你壮大，却也让你迷失于速度。',
+                intro3: '品红的清醒给你片刻宁静，却要你放弃所有荣耀。',
+                controls: '← → 或 A D 移动',
+                start: '开始',
+                slowTime: '低速时间',
+                speed: '速度',
+                lustLevel: '迷失等级',
+                clarityState: '✦ 清醒中 ✦',
+                playAgain: '再来一次',
+                endingDissolved: '在时间的洪流中消散了',
+                endingFound: '你找到了属于自己的时间'
+            },
+            en: {
+                title: 'A Time of Lust & Clarity',
+                intro1: 'You are a shrinking light, adrift in the torrent of time.',
+                intro2: 'Cyan lures make you grow, yet trap you in speed.',
+                intro3: 'Magenta clarity grants peace, but costs all your glory.',
+                controls: '← → or A D to move',
+                start: 'Begin',
+                slowTime: 'Slow Time',
+                speed: 'Speed',
+                lustLevel: 'Lust Level',
+                clarityState: '✦ Clarity ✦',
+                playAgain: 'Play Again',
+                endingDissolved: 'Dissolved in the torrent of time',
+                endingFound: 'You found your own time'
+            }
+        };
+        
+        let currentLang = 'zh';
+        
+        function setLanguage(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[lang][key]) {
+                    el.textContent = i18n[lang][key];
+                }
+            });
+            
+            // Update ending message if game has ended
+            if (gameState.ended) {
+                const msgEl = document.getElementById('message');
+                const endingKey = 'ending' + gameState.endingType.charAt(0).toUpperCase() + gameState.endingType.slice(1);
+                if (i18n[lang][endingKey]) {
+                    msgEl.textContent = i18n[lang][endingKey];
+                }
+            }
+        }
+        
+        document.getElementById('langToggle').addEventListener('click', () => {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            setLanguage(currentLang);
+        });
+
+        // ============ CANVAS SETUP ============
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        
+        const WIDTH = Math.min(500, window.innerWidth - 40);
+        const HEIGHT = Math.min(700, window.innerHeight - 40);
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+
+        // ============ AUDIO SYSTEM ============
+        let audioCtx = null;
+        let masterGain = null;
+        
+        let musicLayers = {
+            base: null,
+            layer1: null,
+            layer2: null,
+            clarity: null
+        };
+        let layerGains = {};
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.4;
+            masterGain.connect(audioCtx.destination);
+            
+            startBackgroundMusic();
+        }
+
+        function startBackgroundMusic() {
+            // Base ambient drone
+            layerGains.base = audioCtx.createGain();
+            layerGains.base.gain.value = 0.15;
+            layerGains.base.connect(masterGain);
+            
+            const baseOsc1 = audioCtx.createOscillator();
+            baseOsc1.type = 'sine';
+            baseOsc1.frequency.value = 55;
+            baseOsc1.connect(layerGains.base);
+            baseOsc1.start();
+            
+            const baseOsc2 = audioCtx.createOscillator();
+            baseOsc2.type = 'sine';
+            baseOsc2.frequency.value = 82.5;
+            baseOsc2.connect(layerGains.base);
+            baseOsc2.start();
+            
+            musicLayers.base = [baseOsc1, baseOsc2];
+            
+            // Layer 1: Rhythmic pulse
+            layerGains.layer1 = audioCtx.createGain();
+            layerGains.layer1.gain.value = 0;
+            layerGains.layer1.connect(masterGain);
+            
+            startRhythmicLayer();
+            
+            // Layer 2: Beat
+            layerGains.layer2 = audioCtx.createGain();
+            layerGains.layer2.gain.value = 0;
+            layerGains.layer2.connect(masterGain);
+            
+            startBeatLayer();
+            
+            // Clarity layer
+            layerGains.clarity = audioCtx.createGain();
+            layerGains.clarity.gain.value = 0;
+            layerGains.clarity.connect(masterGain);
+            
+            startClarityLayer();
+        }
+
+        function startRhythmicLayer() {
+            const interval = 0.25;
+            let nextTime = audioCtx.currentTime;
+            
+            function scheduleNote() {
+                if (!audioCtx) return;
+                
+                const osc = audioCtx.createOscillator();
+                const env = audioCtx.createGain();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.value = [110, 165, 110, 220][Math.floor(audioCtx.currentTime / interval) % 4];
+                
+                env.gain.setValueAtTime(0.3, nextTime);
+                env.gain.exponentialRampToValueAtTime(0.01, nextTime + 0.1);
+                
+                osc.connect(env);
+                env.connect(layerGains.layer1);
+                
+                osc.start(nextTime);
+                osc.stop(nextTime + 0.15);
+                
+                nextTime += interval;
+                setTimeout(scheduleNote, (nextTime - audioCtx.currentTime) * 1000 - 50);
+            }
+            
+            scheduleNote();
+        }
+
+        function startBeatLayer() {
+            const interval = 0.5;
+            let nextTime = audioCtx.currentTime;
+            let beat = 0;
+            
+            function scheduleBeat() {
+                if (!audioCtx) return;
+                
+                if (beat % 2 === 0) {
+                    const kick = audioCtx.createOscillator();
+                    const kickEnv = audioCtx.createGain();
+                    kick.type = 'sine';
+                    kick.frequency.setValueAtTime(150, nextTime);
+                    kick.frequency.exponentialRampToValueAtTime(40, nextTime + 0.1);
+                    kickEnv.gain.setValueAtTime(0.5, nextTime);
+                    kickEnv.gain.exponentialRampToValueAtTime(0.01, nextTime + 0.2);
+                    kick.connect(kickEnv);
+                    kickEnv.connect(layerGains.layer2);
+                    kick.start(nextTime);
+                    kick.stop(nextTime + 0.3);
+                }
+                
+                const noise = audioCtx.createOscillator();
+                const noiseEnv = audioCtx.createGain();
+                noise.type = 'square';
+                noise.frequency.value = 800 + Math.random() * 400;
+                noiseEnv.gain.setValueAtTime(0.1, nextTime);
+                noiseEnv.gain.exponentialRampToValueAtTime(0.01, nextTime + 0.05);
+                noise.connect(noiseEnv);
+                noiseEnv.connect(layerGains.layer2);
+                noise.start(nextTime);
+                noise.stop(nextTime + 0.1);
+                
+                beat++;
+                nextTime += interval;
+                setTimeout(scheduleBeat, (nextTime - audioCtx.currentTime) * 1000 - 50);
+            }
+            
+            scheduleBeat();
+        }
+
+        function startClarityLayer() {
+            const notes = [261.63, 329.63, 392, 493.88];
+            
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                
+                const detune = audioCtx.createOscillator();
+                detune.type = 'sine';
+                detune.frequency.value = freq * 1.003;
+                
+                osc.connect(layerGains.clarity);
+                detune.connect(layerGains.clarity);
+                
+                osc.start();
+                detune.start();
+            });
+        }
+
+        function updateMusicLayers(lustLevel, inClarity) {
+            if (!audioCtx || !layerGains.layer1) return;
+            
+            const now = audioCtx.currentTime;
+            
+            const layer1Target = (lustLevel >= 4 && !inClarity) ? 0.15 : 0;
+            layerGains.layer1.gain.linearRampToValueAtTime(layer1Target, now + 0.5);
+            
+            const layer2Target = (lustLevel >= 8 && !inClarity) ? 0.12 : 0;
+            layerGains.layer2.gain.linearRampToValueAtTime(layer2Target, now + 0.5);
+            
+            const clarityTarget = inClarity ? 0.08 : 0;
+            layerGains.clarity.gain.linearRampToValueAtTime(clarityTarget, now + 0.3);
+            
+            const baseTarget = inClarity ? 0.2 : (lustLevel > 5 ? 0.08 : 0.15);
+            layerGains.base.gain.linearRampToValueAtTime(baseTarget, now + 0.5);
+        }
+
+        function playTone(freq, duration, type = 'sine', volume = 0.3) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playCollectSound(combo) {
+            // Higher pitch with combo
+            const baseFreq = 880 + combo * 50;
+            playTone(baseFreq, 0.1, 'sine', 0.2);
+            setTimeout(() => playTone(baseFreq * 1.25, 0.15, 'sine', 0.15), 50);
+        }
+
+        function playClaritySound(combo) {
+            const baseFreq = 440 + combo * 30;
+            playTone(baseFreq, 0.5, 'sine', 0.15);
+            playTone(baseFreq * 1.26, 0.5, 'sine', 0.1);
+            playTone(baseFreq * 1.5, 0.8, 'sine', 0.08);
+        }
+
+        function playHitSound() {
+            playTone(150, 0.2, 'triangle', 0.3);
+        }
+
+        // ============ COMBO SYSTEM ============
+        let comboState = {
+            type: null,  // 'cyan' or 'magenta'
+            count: 0,
+            timer: 0
+        };
+        
+        function updateCombo(type) {
+            if (comboState.type === type) {
+                comboState.count++;
+            } else {
+                comboState.type = type;
+                comboState.count = 1;
+            }
+            comboState.timer = 90; // frames to show combo
+            
+            showComboDisplay(type, comboState.count);
+        }
+        
+        function resetCombo() {
+            comboState.type = null;
+            comboState.count = 0;
+            comboState.timer = 0;
+            hideComboDisplay();
+        }
+        
+        function showComboDisplay(type, count) {
+            const el = document.getElementById('comboDisplay');
+            el.textContent = count;
+            el.className = 'show ' + type;
+            
+            // Pop effect
+            el.classList.add('pop');
+            setTimeout(() => el.classList.remove('pop'), 100);
+        }
+        
+        function hideComboDisplay() {
+            document.getElementById('comboDisplay').className = '';
+        }
+        
+        function tickCombo() {
+            if (comboState.timer > 0) {
+                comboState.timer--;
+                if (comboState.timer <= 0) {
+                    hideComboDisplay();
+                }
+            }
+        }
+
+        // ============ GAME STATE ============
+        let gameState = {
+            running: false,
+            ended: false,
+            endingType: null,
+            
+            // Three-act structure
+            gameTime: 0,              // in seconds
+            currentAct: 1,            // 1, 2, or 3
+            actTransitioned: false,   // flag for act transition effects
+            
+            player: {
+                x: WIDTH / 2,
+                y: HEIGHT * 0.75,
+                size: 30,
+                baseSize: 30,
+                minSize: 5,
+                maxSize: 55,
+                shrinkRate: 2.3  // Constant pressure throughout
+            },
+            
+            speed: 1,
+            baseSpeed: 1,
+            maxSpeed: 4.5,
+            lustLevel: 0,
+            
+            inClarityState: false,
+            clarityTimer: 0,
+            clarityDuration: 5,
+            slowTimeAccum: 0,
+            totalTime: 0,             // Total time for ending calculation
+            
+            objects: [],
+            particles: [],
+            clarityParticles: [],
+            
+            spawnTimer: 0,
+            spawnInterval: 60,
+            
+            keys: { left: false, right: false }
+        };
+
+        // ============ PARTICLE CLASSES ============
+        class Particle {
+            constructor(x, y, color, size) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = size;
+                this.life = 1;
+                this.decay = 0.02 + Math.random() * 0.02;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+            }
+            
+            update() {
+                this.life -= this.decay;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.size *= 0.98;
+            }
+            
+            draw() {
+                ctx.globalAlpha = this.life * 0.6;
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class ClarityParticle {
+            constructor() {
+                this.x = Math.random() * WIDTH;
+                this.y = Math.random() * HEIGHT;
+                this.size = 2 + Math.random() * 3;
+                this.life = 1;
+                this.decay = 0.005 + Math.random() * 0.005;
+                this.drift = (Math.random() - 0.5) * 0.3;
+            }
+            
+            update() {
+                this.life -= this.decay;
+                this.y += 0.2;
+                this.x += this.drift;
+            }
+            
+            draw() {
+                ctx.globalAlpha = this.life * 0.4;
+                ctx.fillStyle = `hsl(${300 + Math.random() * 30}, 70%, 80%)`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // ============ GAME OBJECT CLASS ============
+        class GameObject {
+            constructor(type) {
+                this.type = type;
+                this.x = Math.random() * (WIDTH - 40) + 20;
+                this.y = -30;
+                this.life = 1;
+                
+                switch(type) {
+                    case 'lure':
+                        this.size = 22;
+                        this.color = '#00ffff';
+                        this.glowColor = 'rgba(0, 255, 255, 0.5)';
+                        break;
+                    case 'clarity':
+                        this.size = 18;
+                        this.color = '#ff00ff';
+                        this.glowColor = 'rgba(255, 0, 255, 0.5)';
+                        this.lifespan = 360;    // 6 seconds - more time to choose
+                        this.evadeSpeed = 2.5;
+                        break;
+                    case 'obstacle':
+                        this.size = 35;
+                        this.color = '#444444';
+                        this.glowColor = null;
+                        break;
+                }
+            }
+            
+            update(player, speed, inClarity, lustLevel) {
+                this.y += 2 * speed;
+                
+                if (this.type === 'lure') {
+                    // STRONGER tracking based on lust level
+                    const dx = player.x - this.x;
+                    // Base tracking + extra tracking from lust level
+                    const baseTrack = 0.5;
+                    const lustBonus = lustLevel * 0.25; // Gets much more aggressive
+                    const trackSpeed = (baseTrack + lustBonus) * speed;
+                    this.x += Math.sign(dx) * Math.min(trackSpeed, Math.abs(dx) * 0.1);
+                    
+                    // Also slightly accelerate toward player when lust is high
+                    if (lustLevel >= 6 && Math.abs(dx) < 150) {
+                        this.y += 0.5 * lustLevel / 10; // Move faster toward player
+                    }
+                } else if (this.type === 'clarity') {
+                    const dx = player.x - this.x;
+                    const dy = player.y - this.y;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    const evadeMultiplier = inClarity ? 0.5 : 1;
+                    if (dist < 100) {
+                        this.x -= Math.sign(dx) * this.evadeSpeed * evadeMultiplier;
+                    }
+                    
+                    this.lifespan--;
+                    if (this.lifespan < 60) {
+                        this.life = this.lifespan / 60;
+                    }
+                }
+                
+                this.x = Math.max(this.size, Math.min(WIDTH - this.size, this.x));
+            }
+            
+            draw() {
+                ctx.globalAlpha = this.life;
+                
+                if (this.glowColor) {
+                    ctx.shadowColor = this.color;
+                    ctx.shadowBlur = 20;
+                }
+                
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+                
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+            
+            collidesWith(player) {
+                const dx = Math.abs(this.x - player.x);
+                const dy = Math.abs(this.y - player.y);
+                const combinedHalf = (this.size + player.size) / 2;
+                return dx < combinedHalf && dy < combinedHalf;
+            }
+        }
+
+        // ============ ACT SYSTEM ============
+        function updateAct() {
+            const prevAct = gameState.currentAct;
+            
+            // Determine which act player SHOULD be in based on lust
+            let targetAct = 1;
+            if (gameState.lustLevel >= 9) {
+                targetAct = 3;
+            } else if (gameState.lustLevel >= 5) {
+                targetAct = 2;
+            }
+            
+            // Acts can only progress forward, never backward
+            // Once you've been hooked, you can't go back to innocence
+            if (targetAct > gameState.currentAct) {
+                gameState.currentAct = targetAct;
+                onActTransition(gameState.currentAct);
+            }
+            
+            // Even if lustLevel drops to 0, you stay in your current act
+            // You can slow down, but you can't unknow what you've experienced
+        }
+        
+        function onActTransition(newAct) {
+            // Visual/audio feedback for act change
+            createFlash(newAct === 2 ? '#ffaa00' : '#ff0088');
+            
+            console.log(`Act ${newAct} begins (lustLevel: ${gameState.lustLevel})`);
+        }
+        
+        function getActParams() {
+            // Return spawn probabilities and parameters for current act
+            const act = gameState.currentAct;
+            
+            if (act === 1) {
+                // ACT I: Learning - Until player gets hooked (lust < 5)
+                return {
+                    lureChance: 0.45,      // Reduced lures
+                    obstacleChance: 0.30,
+                    clarityChance: 0.20,   // Much more clarity
+                    clarityDelay: 480,     // First 8 seconds - learn cyan first
+                    spawnInterval: 55
+                };
+            } else if (act === 2) {
+                // ACT II: Temptation - Player is hooked (lust 5-8)
+                return {
+                    lureChance: 0.45,
+                    obstacleChance: 0.32,
+                    clarityChance: 0.18,   // More clarity (was 12%)
+                    clarityDelay: 0,
+                    spawnInterval: 55
+                };
+            } else {
+                // ACT III: Deep in it - High lust (9-10)
+                return {
+                    lureChance: 0.48,      // Lures still tempting
+                    obstacleChance: 0.38,  // More chaos
+                    clarityChance: 0.12,   // Decent chance even here (was 8%)
+                    clarityDelay: 0,
+                    spawnInterval: 50      // Fastest spawn
+                };
+            }
+        }
+
+        // ============ SPAWN OBJECTS ============
+        function spawnObjects() {
+            gameState.spawnTimer++;
+            
+            const params = getActParams();
+            const interval = Math.max(25, params.spawnInterval / gameState.speed);
+            
+            if (gameState.spawnTimer >= interval) {
+                gameState.spawnTimer = 0;
+                
+                const roll = Math.random();
+                let cumulativeChance = 0;
+                
+                // Lure
+                cumulativeChance += params.lureChance;
+                if (roll < cumulativeChance) {
+                    gameState.objects.push(new GameObject('lure'));
+                    return;
+                }
+                
+                // Obstacle
+                cumulativeChance += params.obstacleChance;
+                if (roll < cumulativeChance) {
+                    gameState.objects.push(new GameObject('obstacle'));
+                    return;
+                }
+                
+                // Clarity (with potential delay in Act I)
+                cumulativeChance += params.clarityChance;
+                if (roll < cumulativeChance) {
+                    // Check if we should delay clarity spawning
+                    if (gameState.gameTime * 60 > params.clarityDelay) {
+                        gameState.objects.push(new GameObject('clarity'));
+                    }
+                    return;
+                }
+            }
+        }
+
+        // ============ HANDLE COLLISIONS ============
+        function handleCollisions() {
+            const player = gameState.player;
+            
+            for (let i = gameState.objects.length - 1; i >= 0; i--) {
+                const obj = gameState.objects[i];
+                
+                if (obj.collidesWith(player)) {
+                    switch(obj.type) {
+                        case 'lure':
+                            updateCombo('cyan');
+                            // Combo bonus for size
+                            const sizeBonus = 12 + comboState.count * 2;
+                            player.size = Math.min(player.maxSize, player.size + sizeBonus);
+                            gameState.speed = Math.min(gameState.maxSpeed, gameState.speed + 0.18);
+                            gameState.lustLevel = Math.min(10, gameState.lustLevel + 1);
+                            if (gameState.inClarityState) {
+                                gameState.inClarityState = false;
+                                gameState.clarityTimer = 0;
+                            }
+                            playCollectSound(comboState.count);
+                            createFlash('#00ffff');
+                            break;
+                            
+                        case 'clarity':
+                            updateCombo('magenta');
+                            // Combo bonus for clarity duration
+                            const durationBonus = comboState.count * 1;
+                            gameState.speed = Math.max(0.6, gameState.speed * 0.35);
+                            gameState.lustLevel = 0;
+                            gameState.inClarityState = true;
+                            gameState.clarityTimer = gameState.clarityDuration + durationBonus;
+                            playClaritySound(comboState.count);
+                            createFlash('#ff00ff');
+                            for (let j = 0; j < 20; j++) {
+                                gameState.clarityParticles.push(new ClarityParticle());
+                            }
+                            break;
+                            
+                        case 'obstacle':
+                            resetCombo(); // Obstacle breaks combo
+                            player.size = Math.max(player.minSize, player.size - 5);
+                            gameState.speed = Math.max(0.6, gameState.speed - 0.08);
+                            playHitSound();
+                            break;
+                    }
+                    
+                    gameState.objects.splice(i, 1);
+                }
+            }
+        }
+
+        // ============ FLASH EFFECT ============
+        let flashColor = null;
+        let flashAlpha = 0;
+        
+        function createFlash(color) {
+            flashColor = color;
+            flashAlpha = 0.3;
+        }
+
+        // ============ TRAIL PARTICLES ============
+        function createTrailParticles() {
+            if (gameState.lustLevel === 0 && !gameState.inClarityState) return;
+            
+            const player = gameState.player;
+            
+            if (gameState.inClarityState) {
+                gameState.particles.push(new Particle(
+                    player.x + (Math.random() - 0.5) * player.size * 0.5,
+                    player.y + player.size/2,
+                    `rgba(255, 150, 255, 0.7)`,
+                    4
+                ));
+            } else {
+                const intensity = gameState.lustLevel / 10;
+                let hue = 0;
+                if (gameState.lustLevel > 5) {
+                    hue = (Date.now() / 20) % 360;
+                }
+                
+                const color = gameState.lustLevel > 5 
+                    ? `hsl(${hue}, 80%, 70%)`
+                    : `rgba(255, 255, 255, ${0.5 + intensity * 0.5})`;
+                
+                const count = Math.floor(1 + intensity * 3);
+                
+                for (let i = 0; i < count; i++) {
+                    gameState.particles.push(new Particle(
+                        player.x + (Math.random() - 0.5) * player.size * 0.8,
+                        player.y + player.size/2,
+                        color,
+                        3 + intensity * 5
+                    ));
+                }
+            }
+        }
+
+        // ============ UPDATE GAME ============
+        function update() {
+            if (!gameState.running || gameState.ended) return;
+            
+            // Update game time and act
+            gameState.gameTime += 1/60;  // Increment by frame (60fps)
+            gameState.totalTime += 1/60;
+            updateAct();
+            
+            const player = gameState.player;
+            
+            const baseMoveSpeed = 5;
+            const moveSpeed = gameState.inClarityState ? baseMoveSpeed * 1.8 : baseMoveSpeed;
+            
+            if (gameState.keys.left) player.x -= moveSpeed;
+            if (gameState.keys.right) player.x += moveSpeed;
+            player.x = Math.max(player.size/2, Math.min(WIDTH - player.size/2, player.x));
+            
+            const shrinkMultiplier = gameState.inClarityState ? 0.5 : 1;
+            player.size -= player.shrinkRate * gameState.speed * shrinkMultiplier / 60;
+            
+            if (player.size <= player.minSize) {
+                endGame('dissolved');
+                return;
+            }
+            
+            // Clarity state
+            if (gameState.inClarityState) {
+                gameState.clarityTimer -= 1/60;
+                gameState.slowTimeAccum += 1/60;
+                
+                if (Math.random() < 0.3) {
+                    gameState.clarityParticles.push(new ClarityParticle());
+                }
+                
+                if (gameState.clarityTimer <= 0) {
+                    gameState.inClarityState = false;
+                }
+                
+                // Check for Found ending: 30 seconds of clarity
+                if (gameState.slowTimeAccum >= 30) {
+                    endGame('found');
+                    return;
+                }
+            }
+            
+            // Check for time limit: 2 minutes
+            if (gameState.totalTime >= 120) {
+                endGame('dissolved');
+                return;
+            }
+            
+            // Combo timer
+            tickCombo();
+            
+            updateMusicLayers(gameState.lustLevel, gameState.inClarityState);
+            
+            const clarityIndicator = document.getElementById('clarityIndicator');
+            const uiEl = document.getElementById('ui');
+            if (gameState.inClarityState) {
+                clarityIndicator.classList.add('show');
+                uiEl.classList.add('clarity');
+            } else {
+                clarityIndicator.classList.remove('show');
+                uiEl.classList.remove('clarity');
+            }
+            
+            spawnObjects();
+            
+            for (let i = gameState.objects.length - 1; i >= 0; i--) {
+                const obj = gameState.objects[i];
+                obj.update(player, gameState.speed, gameState.inClarityState, gameState.lustLevel);
+                
+                if (obj.y > HEIGHT + 50 || obj.life <= 0) {
+                    gameState.objects.splice(i, 1);
+                }
+            }
+            
+            handleCollisions();
+            
+            createTrailParticles();
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                gameState.particles[i].update();
+                if (gameState.particles[i].life <= 0) {
+                    gameState.particles.splice(i, 1);
+                }
+            }
+            
+            for (let i = gameState.clarityParticles.length - 1; i >= 0; i--) {
+                gameState.clarityParticles[i].update();
+                if (gameState.clarityParticles[i].life <= 0 || gameState.clarityParticles[i].y > HEIGHT) {
+                    gameState.clarityParticles.splice(i, 1);
+                }
+            }
+            
+            if (flashAlpha > 0) {
+                flashAlpha -= 0.02;
+            }
+            
+            // Update UI
+            document.getElementById('slowTime').textContent = gameState.slowTimeAccum.toFixed(1);
+            document.getElementById('speed').textContent = gameState.speed.toFixed(1);
+            document.getElementById('lustLevel').textContent = gameState.lustLevel;
+            document.getElementById('actIndicator').textContent = `Act ${['I', 'II', 'III'][gameState.currentAct - 1]}`;
+        }
+
+        // ============ DRAW GAME ============
+        function draw() {
+            let bgR, bgG, bgB;
+            if (gameState.inClarityState) {
+                bgR = 15;
+                bgG = 10;
+                bgB = 25;
+            } else {
+                const bgIntensity = Math.min(30, 10 + gameState.speed * 5);
+                bgR = bgIntensity / 3;
+                bgG = bgIntensity / 3;
+                bgB = bgIntensity;
+            }
+            ctx.fillStyle = `rgb(${bgR}, ${bgG}, ${bgB})`;
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+            
+            if (gameState.inClarityState && gameState.running) {
+                const gradient = ctx.createRadialGradient(
+                    WIDTH/2, HEIGHT/2, 0,
+                    WIDTH/2, HEIGHT/2, WIDTH * 0.8
+                );
+                gradient.addColorStop(0, 'rgba(255, 150, 255, 0.03)');
+                gradient.addColorStop(0.5, 'rgba(255, 100, 255, 0.02)');
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, WIDTH, HEIGHT);
+            }
+            
+            if (gameState.running && !gameState.ended && !gameState.inClarityState) {
+                ctx.strokeStyle = `rgba(255,255,255,${0.03 + gameState.speed * 0.02})`;
+                ctx.lineWidth = 1;
+                const lineCount = 10 + gameState.speed * 5;
+                for (let i = 0; i < lineCount; i++) {
+                    const x = (Date.now() / 10 + i * 50) % WIDTH;
+                    const len = 20 + gameState.speed * 30;
+                    const y = ((Date.now() * gameState.speed / 5) + i * 70) % (HEIGHT + len);
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y - len);
+                    ctx.stroke();
+                }
+            }
+            
+            gameState.clarityParticles.forEach(p => p.draw());
+            gameState.particles.forEach(p => p.draw());
+            gameState.objects.forEach(obj => obj.draw());
+            
+            const player = gameState.player;
+            
+            if (gameState.inClarityState) {
+                ctx.shadowColor = '#ff88ff';
+                ctx.shadowBlur = 25;
+                ctx.fillStyle = '#fff0ff';
+            } else {
+                ctx.shadowColor = '#ffffff';
+                ctx.shadowBlur = 15 + gameState.lustLevel * 2;
+                ctx.fillStyle = '#ffffff';
+            }
+            ctx.fillRect(player.x - player.size/2, player.y - player.size/2, player.size, player.size);
+            ctx.shadowBlur = 0;
+            
+            if (flashAlpha > 0) {
+                ctx.fillStyle = flashColor;
+                ctx.globalAlpha = flashAlpha;
+                ctx.fillRect(0, 0, WIDTH, HEIGHT);
+                ctx.globalAlpha = 1;
+            }
+            
+            // Ending visual states
+            if (gameState.ended && gameState.endingType === 'found') {
+                const pulse = Math.sin(Date.now() / 1000) * 0.1 + 0.9;
+                ctx.fillStyle = `rgba(255, 200, 255, ${0.03 * pulse})`;
+                ctx.fillRect(0, 0, WIDTH, HEIGHT);
+            }
+        }
+
+        // ============ END GAME ============
+        function endGame(type) {
+            gameState.ended = true;
+            gameState.endingType = type;
+            
+            hideComboDisplay();
+            
+            const msgEl = document.getElementById('message');
+            const btnEl = document.getElementById('restartBtn');
+            
+            if (type === 'dissolved') {
+                // Failed to survive or ran out of time
+                msgEl.textContent = i18n[currentLang].endingDissolved;
+                msgEl.style.color = 'rgba(255,255,255,0.5)';
+            } else if (type === 'found') {
+                // Achieved 30 seconds of clarity
+                msgEl.textContent = i18n[currentLang].endingFound;
+                msgEl.style.color = 'rgba(255,200,255,0.95)';
+                gameState.objects = [];
+                gameState.particles = [];
+                gameState.player.shrinkRate = 0;
+                gameState.inClarityState = true;
+                for (let i = 0; i < 30; i++) {
+                    gameState.clarityParticles.push(new ClarityParticle());
+                }
+            }
+            
+            setTimeout(() => {
+                msgEl.classList.add('show');
+            }, 500);
+            
+            setTimeout(() => {
+                btnEl.classList.add('show');
+            }, 2000);
+        }
+
+        // ============ RESET GAME ============
+        function resetGame() {
+            gameState = {
+                running: true,
+                ended: false,
+                endingType: null,
+                
+                // Three-act structure
+                gameTime: 0,
+                currentAct: 1,
+                actTransitioned: false,
+                
+                player: {
+                    x: WIDTH / 2,
+                    y: HEIGHT * 0.75,
+                    size: 30,
+                    baseSize: 30,
+                    minSize: 5,
+                    maxSize: 55,
+                    shrinkRate: 2.3  // Constant pressure
+                },
+                
+                speed: 1,
+                baseSpeed: 1,
+                maxSpeed: 4.5,
+                lustLevel: 0,
+                
+                inClarityState: false,
+                clarityTimer: 0,
+                clarityDuration: 5,
+                slowTimeAccum: 0,
+                totalTime: 0,
+                
+                objects: [],
+                particles: [],
+                clarityParticles: [],
+                
+                spawnTimer: 0,
+                spawnInterval: 60,
+                
+                keys: { left: false, right: false }
+            };
+            
+            resetCombo();
+            
+            document.getElementById('message').classList.remove('show');
+            document.getElementById('restartBtn').classList.remove('show');
+            document.getElementById('clarityIndicator').classList.remove('show');
+            document.getElementById('ui').classList.remove('clarity');
+            document.getElementById('actIndicator').textContent = 'Act I';
+        }
+
+        // ============ GAME LOOP ============
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ============ EVENT LISTENERS ============
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                gameState.keys.left = true;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                gameState.keys.right = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                gameState.keys.left = false;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                gameState.keys.right = false;
+            }
+        });
+
+        let touchStartX = 0;
+        canvas.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touchX = e.touches[0].clientX;
+            const diff = touchX - touchStartX;
+            
+            gameState.keys.left = diff < -10;
+            gameState.keys.right = diff > 10;
+        });
+
+        canvas.addEventListener('touchend', () => {
+            gameState.keys.left = false;
+            gameState.keys.right = false;
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            initAudio();
+            document.getElementById('startScreen').classList.add('hidden');
+            gameState.running = true;
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            resetGame();
+        });
+
+        setLanguage('zh');
+        gameLoop();
+    </script>
+</body>
+</html>
